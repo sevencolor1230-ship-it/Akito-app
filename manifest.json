@@ -1,1 +1,1 @@
-{"name":"KZ App 個人行程","short_name":"KZ","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#101010","theme_color":"#101010","icons":[{"src":"icon.png","sizes":"192x192","type":"image/png"},{"src":"icon512.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Akito App 個人行程","short_name":"Akito","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#101010","theme_color":"#101010","icons":[{"src":"icon.png","sizes":"192x192","type":"image/png"},{"src":"icon512.png","sizes":"512x512","type":"image/png"}]}
