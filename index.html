@@ -72,6 +72,41 @@ async function handleVoiceLink(){
  edit(undefined,voiceDraft(raw))
 }
 
+
+function deviceZone(){return Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Taipei'}
+function dateInZone(zone,now=new Date()){try{return new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now)}catch{return taipeiToday(now)}}
+function localToday(){return dateInZone(deviceZone())}
+function zonedStamp(d,t,z){let target=Date.parse(d+'T'+t+':00Z');if(!Number.isFinite(target))return NaN;try{let f=new Intl.DateTimeFormat('en-GB',{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}),guess=target;for(let i=0;i<3;i++){let p=Object.fromEntries(f.formatToParts(new Date(guess)).map(x=>[x.type,x.value]));guess+=target-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)}return guess}catch{return target-8*3600000}}
+function uid(){return crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}
+function records(k){return Array.isArray(data[k])?data[k]:[]}
+function put(k,r){let a=records(k).slice(),i=a.findIndex(x=>x.id===r.id);if(i<0)a.push(r);else a[i]=r;data[k]=a;save()}
+function validModules(v){if(!v||typeof v!=='object')return false;return ['tasks','transactions','budgets','clients','items'].every(k=>v[k]===undefined||Array.isArray(v[k])&&v[k].every(x=>x&&typeof x.id==='string'&&/^[\w-]+$/.test(x.id)))}
+function opts(values,selected){return values.map(x=>'<option'+(x===selected?' selected':'')+'>'+esc(x)+'</option>').join('')}
+function projectOptions(selected){return '<option value="">無專案</option>'+data.projects.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===selected?' selected':'')+'>'+esc(p.title)+'</option>').join('')}
+function money(n){return 'NT$ '+Number(n||0).toLocaleString('zh-TW',{maximumFractionDigits:2})}
+function stat(label,value){return '<div class="stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>'}
+function shiftDate(d,n){let x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+function selectedRows(k){return records(k).filter(x=>category==='全部'||x.category===category)}
+let financeMonth=taipeiToday().slice(0,7),activeProject='';
+function totals(month,cat='全部',project=''){let rows=records('transactions').filter(x=>(!month||x.day?.startsWith(month))&&(cat==='全部'||x.category===cat)&&(!project||x.project===project));let income=rows.filter(x=>x.kind==='income').reduce((n,x)=>n+Math.round(Number(x.amount||0)*100),0)/100,expense=rows.filter(x=>x.kind==='expense').reduce((n,x)=>n+Math.round(Number(x.amount||0)*100),0)/100;return {income,expense,balance:Math.round((income-expense)*100)/100,rows}}
+function budgetFor(month,cat='全部'){return Number(records('budgets').find(b=>b.month===month&&b.category===cat)?.amount)||0}
+function btn(label,action,primary=false){return '<button '+(primary?'class="primary" ':'')+'onclick="'+action+'">'+label+'</button>'}
+function go(label,s){return btn(label,"view('"+s+"')")}
+function modules(){return '<div class="row">'+go('旅遊・專案','projects')+go('刺青・客戶','clients')+go('生活管理','life')+go('樂團管理','band')+'</div>'}
+function renderHome(list,next){
+ let today=localToday(),tomorrow=shiftDate(today,1),now=list.filter(e=>e.day===today&&!e.done),later=list.filter(e=>!e.done&&e.day!==today&&e.day!==tomorrow),tasks=selectedRows('tasks').filter(x=>!x.done),f=totals(taipeiToday().slice(0,7),category);
+ main.innerHTML=filters()+'<h2>你好，Akito</h2><div class="stats">'+stat('今日未完成',now.length)+stat('待辦事項',tasks.length)+stat('本月收入',money(f.income))+stat('本月結餘',money(f.balance))+'</div><div class="row">'+btn('＋ 行程',"day=localToday();edit()",true)+btn('＋ 待辦','taskForm()')+btn('＋ 收入',"transactionForm(undefined,'income')")+btn('＋ 支出','transactionForm()')+'</div><section><small>下一個未完成行程</small><h2>'+esc(next?.title||'目前沒有安排')+'</h2><div class="accent" id="count"></div>'+(next?eventRow(next):'')+'</section><h2>今日行程</h2>'+(now.map(eventRow).join('')||'<section>今天沒有未完成行程。</section>')+'<h2>明日預告</h2>'+(list.filter(e=>e.day===tomorrow&&!e.done).map(eventRow).join('')||'<section>明日尚無行程。</section>')+'<h2>其他未完成行程</h2>'+(later.map(eventRow).join('')||'<section>沒有其他行程。</section>')+'<h2>待辦事項</h2>'+tasks.slice(0,6).map(taskCard).join('')+go('所有待辦','tasks')+'<h2>本月支出</h2><section>'+money(f.expense)+go('財務明細','finance')+'</section><h2>管理中心</h2>'+modules();
+}
+function taskCard(x){return '<article class="'+(x.done?'done':'')+'"><small>'+esc(x.category)+' · '+esc(x.priority||'一般')+' · '+esc(x.due||'無期限')+'</small><h3>'+esc(x.title)+'</h3><p>'+esc(x.note)+'</p>'+btn(x.done?'取消完成':'✓ 完成',"toggleRecord('tasks','"+esc(x.id)+"')")+btn('編輯',"taskForm('"+esc(x.id)+"')")+'</article>'}
+function toggleRecord(k,id){let x=records(k).find(x=>x.id===id);if(x){put(k,{...x,done:!x.done});render()}}
+function formShell(title,html,back,id,k){main.innerHTML='<h2>'+esc(title)+'</h2><form id="form">'+html+'<div class="row"><button class="primary">儲存</button><button type="button" id="cancelForm">取消</button>'+(id&&k?'<button type="button" id="deleteForm">刪除</button>':'')+'</div></form>';document.getElementById('cancelForm').onclick=()=>view(back);if(id&&k)document.getElementById('deleteForm').onclick=()=>{if(confirm('確定刪除？')){data[k]=records(k).filter(x=>x.id!==id);save();view(back)}};return document.getElementById('form')}
+function field(label,name,value='',type='text',attrs=''){return '<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>'}
+function selectField(label,name,values,value){return '<label>'+esc(label)+'<select name="'+name+'">'+opts(values,value)+'</select></label>'}
+function memoField(name,value,label='備註'){return '<label>'+esc(label)+'<textarea name="'+name+'">'+esc(value)+'</textarea></label>'}
+function bindForm(form,fn){form.onsubmit=e=>{e.preventDefault();fn(Object.fromEntries(new FormData(form)))}}
+function taskForm(id){let x=records('tasks').find(t=>t.id===id)||{id:uid(),category:category==='全部'?'生活':category,title:'',priority:'一般',due:'',note:'',done:false};let f=formShell('待辦事項',field('名稱','title',x.title,'text','required')+selectField('分類','category',categories,x.category)+selectField('優先順序','priority',['一般','重要','緊急'],x.priority)+field('期限（可留空）','due',x.due,'date')+memoField('note',x.note),'tasks',id,'tasks');bindForm(f,v=>{put('tasks',{...x,...v});view('tasks')})}
+function searchEvents(){let q=prompt('搜尋行程名稱、地點或日期');if(q===null)return;let a=visibleEvents().filter(e=>[e.title,e.place,e.note,e.day].some(x=>String(x||'').includes(q)));main.innerHTML='<h2>搜尋結果</h2>'+go('返回行事曆','calendar')+a.map(eventRow).join('')+(a.length?'':'<section>沒有符合的行程。</section>')}
+
 const APP_VERSION=document.querySelector('meta[name="akito-version"]').content;
 let updateChecking=false, availableVersion='', updateReloading=false, lastUpdateCheck=0;
 function versionNewer(a,b){const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){let d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
