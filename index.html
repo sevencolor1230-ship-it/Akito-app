@@ -27,6 +27,7 @@ if(row&&!validData(row.data))throw Error('雲端資料格式不符');
 if(choice==='remote'){if(!row)throw Error('雲端沒有資料');if(!confirm('以雲端版本取代手機資料？建議先匯出備份。'))return;applyCloud(row)}
 else if(!row){if(base&&!choice){conflict=true;say('雲端資料已消失，請確認是否重新上傳');return}let result=await request('/rest/v1/akito_data','POST',{user_id:uid,data:local,version:1,updated_at:new Date().toISOString()},t,{Prefer:'return=representation'});setBase(result[0])}
 else if(lc===canonical(row.data)){setBase(row)}
+else if(!base&&!choice&&!meta&&lc===canonical(seed)&&canonical(data)===lc){applyCloud(row)}
 else if(choice==='local'||(base&&base.version===row.version&&base.base===canonical(row.data))){if(choice==='local'&&!confirm('以手機版本覆蓋目前雲端資料？'))return;let result=await request(path+'&version=eq.'+row.version,'PATCH',{data:local,version:Number(row.version)+1,updated_at:new Date().toISOString()},t,{Prefer:'return=representation'});if(!result?.length){conflict=true;say('雲端剛被修改，請重新確認');return}setBase(result[0])}
 else if(base&&lc===base.base){if(canonical(data)!==lc){scheduleSync();return}applyCloud(row)}
 else{conflict=true;say('手機與雲端資料不同，請先備份並選擇保留版本');return}
