@@ -1,4 +1,4 @@
-const CACHE='kz-v10';
+const CACHE='kz-v11';
 const ASSETS=['./','./index.html','./manifest.json','./icon.png','./icon512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(CACHE);
